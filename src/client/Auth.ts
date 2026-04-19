@@ -1,8 +1,8 @@
 import { decodeJwt } from "jose";
-import { UserSettings } from "src/core/game/UserSettings";
 import { z } from "zod";
 import { TokenPayload, TokenPayloadSchema } from "../core/ApiSchemas";
 import { base64urlToUuid } from "../core/Base64";
+import { UserSettings } from "../core/game/UserSettings";
 import { getApiBase, getAudience } from "./Api";
 import { generateCryptoRandomUUID } from "./Utils";
 
@@ -206,6 +206,75 @@ export async function sendMagicLink(email: string): Promise<boolean> {
   } catch (error) {
     console.error("Error sending recovery email:", error);
     return false;
+  }
+}
+
+export async function sendLinkEmailStart(email: string): Promise<boolean> {
+  try {
+    const authorization = await getAuthHeader();
+    if (!authorization) {
+      console.error("Cannot start email link without an authenticated session");
+      return false;
+    }
+
+    const apiBase = getApiBase();
+    const response = await fetch(`${apiBase}/auth/link/email/start`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: authorization,
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        redirectDomain: window.location.origin,
+        email,
+      }),
+    });
+
+    if (response.ok) {
+      return true;
+    }
+
+    console.error(
+      "Failed to start email link flow:",
+      response.status,
+      response.statusText,
+    );
+    return false;
+  } catch (error) {
+    console.error("Error starting email link flow:", error);
+    return false;
+  }
+}
+
+export async function confirmEmailLink(
+  token: string,
+): Promise<{ email: string } | null> {
+  try {
+    const apiBase = getApiBase();
+    const response = await fetch(`${apiBase}/auth/link/email/confirm`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({ token }),
+    });
+
+    if (response.status !== 200) {
+      console.error("Email link confirmation failed", response.status);
+      return null;
+    }
+
+    const json = (await response.json()) as { email?: unknown };
+    if (typeof json.email !== "string" || json.email.trim() === "") {
+      console.error("Email link confirmation returned invalid email");
+      return null;
+    }
+    return { email: json.email };
+  } catch (error) {
+    console.error("Error confirming email link:", error);
+    return null;
   }
 }
 
