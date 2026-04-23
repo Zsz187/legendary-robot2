@@ -11,6 +11,7 @@ import { TileRef } from "../game/GameMap";
 import { WaterPathFinder } from "../pathfinding/PathFinder";
 import { PathStatus } from "../pathfinding/types";
 import { PseudoRandom } from "../PseudoRandom";
+import { findMinimumBy } from "../Util";
 import { ShellExecution } from "./ShellExecution";
 
 export class WarshipExecution implements Execution {
@@ -22,7 +23,6 @@ export class WarshipExecution implements Execution {
   private alreadySentShell = new Set<Unit>();
   private retreatPortTile: TileRef | undefined;
   private retreatingForRepair = false;
-  private docked = false;
   private lastManualMoveTickRetreatDisabled = 0;
   private lastObservedPatrolTile: TileRef | undefined;
   private activeHealingRemainder = 0;
@@ -68,16 +68,16 @@ export class WarshipExecution implements Execution {
     this.handleManualPatrolOverride();
     this.syncExternalRetreatOrder();
 
-    if (this.docked) {
+    if (this.warship.isDocked()) {
       if (this.currentRetreatPort() === undefined) {
-        this.docked = false;
+        this.warship.setDocked(false);
         this.cancelRepairRetreat();
       }
       if (this.isFullyHealed()) {
-        this.docked = false;
+        this.warship.setDocked(false);
         this.cancelRepairRetreat();
       }
-      if (this.docked) {
+      if (this.warship.isDocked()) {
         return;
       }
     }
@@ -145,7 +145,7 @@ export class WarshipExecution implements Execution {
       this.warship.modifyHealth(passiveHealing);
     }
 
-    if (this.docked) {
+    if (this.warship.isDocked()) {
       this.applyActiveDockedHealing();
     }
   }
@@ -176,9 +176,6 @@ export class WarshipExecution implements Execution {
     ) {
       return false;
     }
-    if (this.findRetreatAggroTarget() !== undefined) {
-      return false;
-    }
     const ports = this.warship.owner().units(UnitType.Port);
     return ports.length > 0;
   }
@@ -191,26 +188,23 @@ export class WarshipExecution implements Execution {
 
     const warshipTile = this.warship.tile();
     const warshipComponent = this.mg.getWaterComponent(warshipTile);
-
-    let bestTile: TileRef | undefined = undefined;
-    let bestDistance = Infinity;
-    for (const port of ports) {
-      const portTile = port.tile();
-      if (
-        warshipComponent !== null &&
-        !this.mg.hasWaterComponent(portTile, warshipComponent)
-      ) {
-        continue;
-      }
-
-      const distance = this.mg.euclideanDistSquared(warshipTile, portTile);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestTile = portTile;
-      }
+    if (warshipComponent === null) {
+      throw new Error(`Warship at tile ${warshipTile} has no water component`);
     }
 
-    return bestTile;
+    const nearest = findMinimumBy(
+      ports,
+      (port) => this.mg.euclideanDistSquared(warshipTile, port.tile()),
+      (port) => {
+        const portComponent = this.mg.getWaterComponent(port.tile());
+        if (portComponent === null) {
+          throw new Error(`Port at tile ${port.tile()} has no water component`);
+        }
+        return portComponent === warshipComponent;
+      },
+    );
+
+    return nearest?.tile();
   }
 
   private findRetreatAggroTarget(): Unit | undefined {
@@ -229,7 +223,8 @@ export class WarshipExecution implements Execution {
         unit === this.warship ||
         unit.owner() === owner ||
         !owner.canAttackPlayer(unit.owner(), true) ||
-        this.alreadySentShell.has(unit)
+        this.alreadySentShell.has(unit) ||
+        unit.isDocked()
       ) {
         continue;
       }
@@ -256,15 +251,16 @@ export class WarshipExecution implements Execution {
   }
 
   private startRepairRetreat(): void {
+    const portTile = this.findNearestPort();
+    if (portTile === undefined) {
+      return;
+    }
     this.retreatingForRepair = true;
-    this.docked = false;
+    this.retreatPortTile = portTile;
+    this.warship.setDocked(false);
     this.activeHealingRemainder = 0;
     this.warship.setRetreating(true);
-    this.retreatPortTile = this.findNearestPort();
     this.warship.setTargetUnit(undefined);
-    if (this.retreatPortTile === undefined) {
-      this.cancelRepairRetreat();
-    }
   }
 
   private cancelRepairRetreat(clearTargetTile = true): void {
@@ -324,12 +320,7 @@ export class WarshipExecution implements Execution {
     if (retreatAggroTarget) {
       this.warship.setTargetUnit(retreatAggroTarget);
       this.shootTarget();
-      return true;
-    }
-
-    if (this.isFullyHealed()) {
-      this.cancelRepairRetreat();
-      return false;
+      // Fall through — continue retreating toward port even while firing back.
     }
 
     if (!this.refreshRetreatPortTile()) {
@@ -337,7 +328,10 @@ export class WarshipExecution implements Execution {
       return false;
     }
 
-    this.warship.setTargetUnit(undefined);
+    // Only clear the target when there's no active aggro target this tick.
+    if (!retreatAggroTarget) {
+      this.warship.setTargetUnit(undefined);
+    }
 
     const retreatPortTile = this.retreatPortTile;
     if (retreatPortTile === undefined) {
@@ -360,10 +354,14 @@ export class WarshipExecution implements Execution {
       if (port && !this.isPortFullOfHealing(port, this.warship)) {
         // Port has capacity - dock here
         this.warship.setTargetTile(undefined);
-        this.docked = true;
+        this.warship.setDocked(true);
         return true;
       } else {
-        // Port is full - don't cancel retreat, keep waiting near port
+        // Port is full - wait near port, but leave if already fully healed
+        if (this.isFullyHealed()) {
+          this.cancelRepairRetreat();
+          return false;
+        }
         return true;
       }
     }
@@ -644,7 +642,8 @@ export class WarshipExecution implements Execution {
         unit.owner() === owner ||
         unit === this.warship ||
         !owner.canAttackPlayer(unit.owner(), true) ||
-        this.alreadySentShell.has(unit)
+        this.alreadySentShell.has(unit) ||
+        unit.isDocked()
       ) {
         continue;
       }
@@ -713,6 +712,7 @@ export class WarshipExecution implements Execution {
         // Warships don't need to reload when attacking transport ships.
         this.lastShellAttack = this.mg.ticks();
       }
+      this.warship.setInCombat();
       this.mg.addExecution(
         new ShellExecution(
           this.warship.tile(),
@@ -731,6 +731,7 @@ export class WarshipExecution implements Execution {
   }
 
   private huntDownTradeShip() {
+    this.warship.setInCombat();
     for (let i = 0; i < 2; i++) {
       // target is trade ship so capture it.
       const result = this.pathfinder.next(
@@ -788,7 +789,7 @@ export class WarshipExecution implements Execution {
   }
 
   isDocked(): boolean {
-    return this.docked;
+    return this.warship?.isDocked() ?? false;
   }
 
   activeDuringSpawnPhase(): boolean {

@@ -152,6 +152,7 @@ export enum GameMapType {
   Conakry = "Conakry",
   Caucasus = "Caucasus",
   BeringSea = "Bering Sea",
+  Antarctica = "Antarctica",
 }
 
 export type GameMapName = keyof typeof GameMapType;
@@ -167,6 +168,7 @@ export const mapCategories: Record<string, GameMapType[]> = {
     GameMapType.Asia,
     GameMapType.Africa,
     GameMapType.Oceania,
+    GameMapType.Antarctica,
   ],
   regional: [
     GameMapType.BritanniaClassic,
@@ -611,6 +613,10 @@ export interface Unit {
   hasHealth(): boolean;
   retreating(): boolean;
   setRetreating(retreating: boolean): void;
+  isDocked(): boolean;
+  setDocked(docked: boolean): void;
+  isInCombat(): boolean;
+  setInCombat(): void;
   orderBoatRetreat(): void;
   health(): number;
   modifyHealth(delta: number, attacker?: Player): void;
