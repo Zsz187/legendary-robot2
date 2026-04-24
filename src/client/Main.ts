@@ -1,5 +1,6 @@
 import version from "resources/version.txt?raw";
 import { UserMeResponse } from "../core/ApiSchemas";
+import { assetUrl } from "../core/AssetUrls";
 import { EventBus } from "../core/EventBus";
 import {
   GAME_ID_REGEX,
@@ -77,6 +78,16 @@ import "./styles/core/variables.css";
 import "./styles/layout/container.css";
 import "./styles/layout/header.css";
 import "./styles/modal/chat.css";
+
+const fontFaceStyle = document.createElement("style");
+fontFaceStyle.textContent = `
+  @font-face {
+    font-family: "OpenFront";
+    src: url("${assetUrl("font/OpenFront.ttf")}") format("truetype");
+    font-display: swap;
+  }
+`;
+document.head.appendChild(fontFaceStyle);
 
 function updateAccountNavButton(userMeResponse: UserMeResponse | false) {
   const button = document.getElementById("nav-account-button");
