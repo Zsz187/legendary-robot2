@@ -1,7 +1,7 @@
 import { EventBus, GameEvent } from "../core/EventBus";
 import { PlayerBuildableUnitType, UnitType } from "../core/game/Game";
 import { GameView, UnitView } from "../core/game/GameView";
-import { UserSettings } from "../core/game/UserSettings";
+import { KeybindAction, UserSettings } from "../core/game/UserSettings";
 import { UIState } from "./graphics/UIState";
 import { Platform } from "./Platform";
 import { ReplaySpeedMultiplier } from "./utilities/ReplaySpeedMultiplier";
@@ -221,7 +221,7 @@ export class InputHandler {
 
   private moveInterval: NodeJS.Timeout | null = null;
   private activeKeys = new Set<string>();
-  private keybinds: Record<string, string> = {};
+  private keybinds: Record<KeybindAction, string>;
   private coordinateGridEnabled = false;
 
   private readonly PAN_SPEED = 5;
@@ -433,6 +433,8 @@ export class InputHandler {
           this.keybinds.attackRatioDown,
           this.keybinds.attackRatioUp,
           this.keybinds.centerCamera,
+          this.keybinds.buildMenuModifier,
+          this.keybinds.emojiMenuModifier,
           "ControlLeft",
           "ControlRight",
           this.keybinds.shiftKey,
@@ -480,8 +482,7 @@ export class InputHandler {
         this.eventBus.emit(new AlternateViewEvent(false));
       }
 
-      const resetKey = this.keybinds.resetGfx ?? "KeyR";
-      if (e.code === resetKey && this.isAltKeyHeld(e)) {
+      if (this.keybindMatchesEvent(e, this.keybinds.resetGfx) && e.altKey) {
         e.preventDefault();
         this.eventBus.emit(new RefreshGraphicsEvent());
       }
@@ -683,12 +684,12 @@ export class InputHandler {
       }
     }
 
-    if (this.isModifierKeyPressed(event)) {
+    if (this.isMenuModifierPressed(event, this.keybinds.buildMenuModifier)) {
       this.suppressNextTap = false;
       this.eventBus.emit(new ShowBuildMenuEvent(event.clientX, event.clientY));
       return;
     }
-    if (this.isAltKeyPressed(event)) {
+    if (this.isMenuModifierPressed(event, this.keybinds.emojiMenuModifier)) {
       this.suppressNextTap = false;
       this.eventBus.emit(new ShowEmojiMenuEvent(event.clientX, event.clientY));
       return;
@@ -918,26 +919,26 @@ export class InputHandler {
     shiftKey: boolean,
   ): PlayerBuildableUnitType | null {
     const buildKeybinds: ReadonlyArray<{
-      key: string;
+      action: KeybindAction;
       type: PlayerBuildableUnitType;
     }> = [
-      { key: "buildCity", type: UnitType.City },
-      { key: "buildFactory", type: UnitType.Factory },
-      { key: "buildPort", type: UnitType.Port },
-      { key: "buildDefensePost", type: UnitType.DefensePost },
-      { key: "buildMissileSilo", type: UnitType.MissileSilo },
-      { key: "buildSamLauncher", type: UnitType.SAMLauncher },
-      { key: "buildAtomBomb", type: UnitType.AtomBomb },
-      { key: "buildHydrogenBomb", type: UnitType.HydrogenBomb },
-      { key: "buildWarship", type: UnitType.Warship },
-      { key: "buildMIRV", type: UnitType.MIRV },
+      { action: KeybindAction.buildCity, type: UnitType.City },
+      { action: KeybindAction.buildFactory, type: UnitType.Factory },
+      { action: KeybindAction.buildPort, type: UnitType.Port },
+      { action: KeybindAction.buildDefensePost, type: UnitType.DefensePost },
+      { action: KeybindAction.buildMissileSilo, type: UnitType.MissileSilo },
+      { action: KeybindAction.buildSamLauncher, type: UnitType.SAMLauncher },
+      { action: KeybindAction.buildAtomBomb, type: UnitType.AtomBomb },
+      { action: KeybindAction.buildHydrogenBomb, type: UnitType.HydrogenBomb },
+      { action: KeybindAction.buildWarship, type: UnitType.Warship },
+      { action: KeybindAction.buildMIRV, type: UnitType.MIRV },
     ];
-    for (const { key, type } of buildKeybinds) {
-      if (this.buildKeybindMatches(code, shiftKey, this.keybinds[key]))
+    for (const { action, type } of buildKeybinds) {
+      if (this.buildKeybindMatches(code, shiftKey, this.keybinds[action]))
         return type;
     }
-    for (const { key, type } of buildKeybinds) {
-      if (this.buildKeybindMatchesDigit(code, shiftKey, this.keybinds[key]))
+    for (const { action, type } of buildKeybinds) {
+      if (this.buildKeybindMatchesDigit(code, shiftKey, this.keybinds[action]))
         return type;
     }
     return null;
@@ -981,65 +982,22 @@ export class InputHandler {
     this.activeKeys.clear();
   }
 
-  isModifierKeyPressed(event: PointerEvent): boolean {
+  private isMenuModifierPressed(
+    event: PointerEvent,
+    modifierBind: string,
+  ): boolean {
+    // Don't accept Shift: menus are meant to be modifier+click,
+    // but Shift+click is hardcoded for attack when leftClickOpensMenu is false.
+    // Do allow other keys than strict modifier keys by definition (like "keyU"),
+    // because non-modifier keys could already be assigned in UserSettingModal.
     return (
-      ((this.keybinds.modifierKey === "AltLeft" ||
-        this.keybinds.modifierKey === "AltRight") &&
+      ((modifierBind === "AltLeft" || modifierBind === "AltRight") &&
         event.altKey) ||
-      ((this.keybinds.modifierKey === "ControlLeft" ||
-        this.keybinds.modifierKey === "ControlRight") &&
+      ((modifierBind === "ControlLeft" || modifierBind === "ControlRight") &&
         event.ctrlKey) ||
-      ((this.keybinds.modifierKey === "ShiftLeft" ||
-        this.keybinds.modifierKey === "ShiftRight") &&
-        event.shiftKey) ||
-      ((this.keybinds.modifierKey === "MetaLeft" ||
-        this.keybinds.modifierKey === "MetaRight") &&
-        event.metaKey)
-    );
-  }
-
-  private isAltKeyHeld(event: KeyboardEvent): boolean {
-    if (
-      this.keybinds.altKey === "AltLeft" ||
-      this.keybinds.altKey === "AltRight"
-    ) {
-      return event.altKey && !event.ctrlKey;
-    }
-    if (
-      this.keybinds.altKey === "ControlLeft" ||
-      this.keybinds.altKey === "ControlRight"
-    ) {
-      return event.ctrlKey;
-    }
-    if (
-      this.keybinds.altKey === "ShiftLeft" ||
-      this.keybinds.altKey === "ShiftRight"
-    ) {
-      return event.shiftKey;
-    }
-    if (
-      this.keybinds.altKey === "MetaLeft" ||
-      this.keybinds.altKey === "MetaRight"
-    ) {
-      return event.metaKey;
-    }
-    return false;
-  }
-
-  isAltKeyPressed(event: PointerEvent): boolean {
-    return (
-      ((this.keybinds.altKey === "AltLeft" ||
-        this.keybinds.altKey === "AltRight") &&
-        event.altKey) ||
-      ((this.keybinds.altKey === "ControlLeft" ||
-        this.keybinds.altKey === "ControlRight") &&
-        event.ctrlKey) ||
-      ((this.keybinds.altKey === "ShiftLeft" ||
-        this.keybinds.altKey === "ShiftRight") &&
-        event.shiftKey) ||
-      ((this.keybinds.altKey === "MetaLeft" ||
-        this.keybinds.altKey === "MetaRight") &&
-        event.metaKey)
+      ((modifierBind === "MetaLeft" || modifierBind === "MetaRight") &&
+        event.metaKey) ||
+      this.activeKeys.has(modifierBind)
     );
   }
 }
