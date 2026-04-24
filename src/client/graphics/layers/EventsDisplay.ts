@@ -69,6 +69,7 @@ interface GameEvent {
 
 @customElement("events-display")
 export class EventsDisplay extends LitElement implements Layer {
+  private static readonly FILTER_STORAGE_PREFIX = "eventsFilter:";
   public eventBus: EventBus;
   public game: GameView;
   public uiState: UIState;
@@ -100,6 +101,24 @@ export class EventsDisplay extends LitElement implements Layer {
     super.updated(changed);
     if (this._eventsContainer && this._shouldScrollToBottom) {
       this._eventsContainer.scrollTop = this._eventsContainer.scrollHeight;
+    }
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    for (const category of Object.values(MessageCategory)) {
+      this.loadFilter(category);
+    }
+  }
+
+  private loadFilter(category: MessageCategory) {
+    try {
+      const state =
+        localStorage.getItem(EventsDisplay.FILTER_STORAGE_PREFIX + category) ===
+        "true";
+      this.eventsFilters.set(category, state);
+    } catch {
+      // LocalStorage may be unavailable; keep default.
     }
   }
 
@@ -162,7 +181,16 @@ export class EventsDisplay extends LitElement implements Layer {
 
   private toggleEventFilter(filterName: MessageCategory) {
     const currentState = this.eventsFilters.get(filterName) ?? false;
-    this.eventsFilters.set(filterName, !currentState);
+    const nextState = !currentState;
+    this.eventsFilters.set(filterName, nextState);
+    try {
+      localStorage.setItem(
+        EventsDisplay.FILTER_STORAGE_PREFIX + filterName,
+        nextState.toString(),
+      );
+    } catch {
+      // Persistence is best-effort.
+    }
     this.requestUpdate();
   }
 
