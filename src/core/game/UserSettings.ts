@@ -47,6 +47,7 @@ export const COLOR_KEY = "settings.territoryColor";
 export const DARK_MODE_KEY = "settings.darkMode";
 export const PERFORMANCE_OVERLAY_KEY = "settings.performanceOverlay";
 export const KEYBINDS_KEY = "settings.keybinds";
+export const BROWSER_NOTIFICATIONS_KEY = "settings.browserNotifications";
 
 export class UserSettings {
   private static cache = new Map<string, string | null>();
@@ -129,6 +130,16 @@ export class UserSettings {
 
   performanceOverlay() {
     return this.getBool(PERFORMANCE_OVERLAY_KEY, false);
+  }
+
+  /** Returns true if the user has opted in to browser notifications on game start. */
+  browserNotifications() {
+    return this.getBool(BROWSER_NOTIFICATIONS_KEY, false);
+  }
+
+  /** Toggles the browser notifications opt-in setting. */
+  toggleBrowserNotifications() {
+    this.setBool(BROWSER_NOTIFICATIONS_KEY, !this.browserNotifications());
   }
 
   alertFrame() {

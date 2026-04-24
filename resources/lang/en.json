@@ -489,7 +489,9 @@
   "game_starting_modal": {
     "title": "Game is Starting...",
     "credits": "Credits",
-    "code_license": "Code licensed under AGPL-3.0 (no warranty)"
+    "code_license": "Code licensed under AGPL-3.0 (no warranty)",
+    "notification_title": "OpenFront - Game Starting!",
+    "notification_body": "Your game is starting. Come back to play!"
   },
   "difficulty": {
     "difficulty": "Nation difficulty",
@@ -548,6 +550,22 @@
     "mirv": "MIRV",
     "factory": "Factory"
   },
+  "notification_prompt": {
+    "title": "Never miss a game",
+    "body": "Enable browser notifications to get alerted when your game starts, even if you switch tabs.",
+    "hint": "Make sure your browser allows notifications for this site.",
+    "denied_hint": "Notifications are blocked. Please allow them in your browser settings.",
+    "enable": "Enable",
+    "dismiss": "Not now",
+    "dismiss_forever": "Don't show again",
+    "test_title": "Notifications enabled",
+    "test_body": "Test it to make sure it works on your device.",
+    "test_button": "Test",
+    "test_notification_title": "Notifications work!",
+    "sent_title": "Notification sent",
+    "sent_body": "If you didn't receive it, make sure Do Not Disturb is off and your browser has access to notifications.",
+    "sent_ok": "OK"
+  },
   "user_setting": {
     "title": "Settings",
     "tab_basic": "Basic Settings",
@@ -559,6 +577,8 @@
     "emojis_desc": "Toggle whether emojis are shown in game",
     "alert_frame_label": "Alert Frame",
     "alert_frame_desc": "Toggle the alert frame. When enabled, the frame will be displayed when you are betrayed or attacked over land.",
+    "browser_notifications_label": "Browser Notifications",
+    "browser_notifications_desc": "Send a browser notification when a game starts while you are on another tab.",
     "special_effects_label": "Special effects",
     "special_effects_desc": "Toggle special effects. Deactivate to improve performances",
     "structure_sprites_label": "Structure Sprites",

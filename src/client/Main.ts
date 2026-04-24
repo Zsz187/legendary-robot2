@@ -840,6 +840,9 @@ class Client {
       this.gameModeSelector.stop();
       incrementGamesPlayed();
 
+      // Send browser notification if tab is not visible
+      this.sendGameStartNotification();
+
       document.querySelectorAll(".ad").forEach((ad) => {
         (ad as HTMLElement).style.display = "none";
       });
@@ -867,6 +870,38 @@ class Client {
       // Store current URL for popstate confirmation
       this.currentUrl = window.location.href;
     });
+  }
+
+  /**
+   * Sends a browser notification to alert the player that their game has started.
+   * Only fires when:
+   * - The user has opted in via settings
+   * - The Notification API is available
+   * - Permission has already been granted (no permission request in non-gesture context)
+   * - The tab is not currently visible
+   */
+  private sendGameStartNotification() {
+    if (!this.userSettings.browserNotifications()) return;
+    if (!("Notification" in window)) return;
+    if (Notification.permission !== "granted") return;
+
+    const send = () => {
+      if (document.visibilityState !== "visible") {
+        try {
+          new Notification(
+            translateText("game_starting_modal.notification_title"),
+            {
+              body: translateText("game_starting_modal.notification_body"),
+              icon: "/favicon.ico",
+            },
+          );
+        } catch (e) {
+          console.warn("[Notification] Failed to send notification:", e);
+        }
+      }
+    };
+
+    send();
   }
 
   private updateJoinUrlForShare(

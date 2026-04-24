@@ -27,6 +27,7 @@ import {
   GameType,
   HumansVsNations,
 } from "../core/game/Game";
+import { UserSettings } from "../core/game/UserSettings";
 import { getApiBase } from "./Api";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
 import { JoinLobbyEvent } from "./Main";
@@ -36,6 +37,7 @@ import { BaseModal } from "./components/BaseModal";
 import "./components/CopyButton";
 import "./components/LobbyConfigItem";
 import "./components/LobbyPlayerView";
+import "./components/NotificationPrompt";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { nationsConfigToSlider } from "./utilities/GameConfigHelpers";
 
@@ -48,6 +50,10 @@ export class JoinLobbyModal extends BaseModal {
   @state() private players: ClientInfo[] = [];
   @state() private playerCount: number = 0;
   @state() private gameConfig: GameConfig | null = null;
+  @state() private showNotificationPrompt = false;
+  @state() private notificationDeniedHint = "";
+
+  private userSettings = new UserSettings();
   @state() private currentLobbyId: string = "";
   @state() private currentClientID: string = "";
   @state() private nationCount: number = 0;
@@ -117,6 +123,19 @@ export class JoinLobbyModal extends BaseModal {
                 `
               : undefined,
         })}
+        <notification-prompt
+          .visible=${this.showNotificationPrompt}
+          .deniedHint=${this.notificationDeniedHint}
+          @enable=${this.handleEnableNotifications}
+          @dismiss=${() => {
+            this.showNotificationPrompt = false;
+            this.notificationDeniedHint = "";
+          }}
+          @dismiss-forever=${() => {
+            this.showNotificationPrompt = false;
+            this.notificationDeniedHint = "";
+          }}
+        ></notification-prompt>
         <div class="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4 mr-1">
           ${this.isConnecting
             ? html`
@@ -288,6 +307,26 @@ export class JoinLobbyModal extends BaseModal {
 
   public open(lobbyId: string = "", lobbyInfo?: GameInfo | PublicGameInfo) {
     super.open();
+    this.showNotificationPrompt = false;
+    this.notificationDeniedHint = "";
+
+    // Show notification prompt whenever notifications are not enabled and not permanently dismissed
+    let dismissed = false;
+    try {
+      dismissed =
+        localStorage.getItem("settings.notificationPromptDismissed") === "true";
+    } catch {
+      // localStorage unavailable (e.g. SecurityError in private mode) — treat as not dismissed
+    }
+    if (
+      !dismissed &&
+      !this.userSettings.browserNotifications() &&
+      "Notification" in window &&
+      Notification.permission !== "denied"
+    ) {
+      this.showNotificationPrompt = true;
+    }
+
     if (lobbyId) {
       this.startTrackingLobby(lobbyId, lobbyInfo);
       // If opened with lobbyId but no lobbyInfo (URL join case), auto-join the lobby
@@ -421,6 +460,38 @@ export class JoinLobbyModal extends BaseModal {
   public closeWithoutLeaving() {
     this.leaveLobbyOnClose = false;
     this.close();
+  }
+
+  private handleEnableNotifications() {
+    // Don't hide the prompt — NotificationPrompt manages visibility via promptState.
+    if (!("Notification" in window)) return;
+
+    if (Notification.permission === "granted") {
+      if (!this.userSettings.browserNotifications()) {
+        this.userSettings.toggleBrowserNotifications();
+      }
+    } else if (Notification.permission === "denied") {
+      this.notificationDeniedHint = translateText(
+        "notification_prompt.denied_hint",
+      );
+    } else if (Notification.permission === "default") {
+      Notification.requestPermission()
+        .then((permission) => {
+          if (permission === "granted") {
+            if (!this.userSettings.browserNotifications()) {
+              this.userSettings.toggleBrowserNotifications();
+            }
+          } else if (permission === "denied") {
+            this.notificationDeniedHint = translateText(
+              "notification_prompt.denied_hint",
+            );
+            this.showNotificationPrompt = true;
+          }
+        })
+        .catch((e) => {
+          console.warn("[Notifications] requestPermission failed:", e);
+        });
+    }
   }
 
   private updateHistory(url: string): void {
