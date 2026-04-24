@@ -16,6 +16,7 @@ import {
   AllianceRequest,
   AllPlayers,
   Attack,
+  BonusIcon,
   BuildableUnit,
   Cell,
   ColoredTeams,
@@ -35,6 +36,7 @@ import {
   Relation,
   Structures,
   Team,
+  TerrainType,
   TerraNullius,
   Tick,
   Unit,
@@ -903,7 +905,7 @@ export class PlayerImpl implements Player {
     return this._gold;
   }
 
-  addGold(toAdd: Gold, tile?: TileRef): void {
+  addGold(toAdd: Gold, tile?: TileRef, icon?: BonusIcon): void {
     this._gold += toAdd;
     if (tile) {
       this.mg.addUpdate({
@@ -912,6 +914,7 @@ export class PlayerImpl implements Player {
         tile,
         gold: Number(toAdd),
         troops: 0,
+        icon,
       });
     }
   }
@@ -1148,6 +1151,8 @@ export class PlayerImpl implements Player {
         return targetTile;
       case UnitType.Port:
         return this.portSpawn(targetTile, validTiles);
+      case UnitType.OilRig:
+        return this.oilRigSpawn(targetTile, validTiles);
       case UnitType.Warship:
         return this.warshipSpawn(targetTile);
       case UnitType.Shell:
@@ -1232,6 +1237,16 @@ export class PlayerImpl implements Player {
     );
     for (const t of spawns) {
       if (validTileSet.has(t)) {
+        return t;
+      }
+    }
+    return false;
+  }
+
+  oilRigSpawn(tile: TileRef, validTiles: TileRef[] | null): TileRef | false {
+    const tiles = validTiles ?? this.validStructureSpawnTiles(tile);
+    for (const t of tiles) {
+      if (this.mg.terrainType(t) === TerrainType.Oil) {
         return t;
       }
     }

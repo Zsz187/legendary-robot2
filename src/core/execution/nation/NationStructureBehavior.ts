@@ -6,6 +6,7 @@ import {
   PlayerType,
   Relation,
   Structures,
+  TerrainType,
   Unit,
   UnitType,
 } from "../../game/Game";
@@ -47,6 +48,10 @@ function getStructureRatios(
 ): Partial<Record<UnitType, StructureRatioConfig>> {
   return {
     [UnitType.Port]: { ratioPerCity: 0.75, perceivedCostIncreasePerOwned: 1 },
+    [UnitType.OilRig]: {
+      ratioPerCity: 0.5,
+      perceivedCostIncreasePerOwned: 1,
+    },
     [UnitType.Factory]: {
       ratioPerCity: 0.75,
       perceivedCostIncreasePerOwned: 1,
@@ -115,6 +120,7 @@ export class NationStructureBehavior {
     const buildOrder: UnitType[] = [
       UnitType.DefensePost,
       UnitType.Port,
+      UnitType.OilRig,
       UnitType.Factory,
       UnitType.SAMLauncher,
       UnitType.MissileSilo,
@@ -132,8 +138,12 @@ export class NationStructureBehavior {
         continue;
       }
 
-      // Skip ports if no coastal tiles
-      if (structureType === UnitType.Port && !hasCoastalTiles) {
+      // Skip coastal structures if no coastal tiles
+      if (
+        (structureType === UnitType.Port ||
+          structureType === UnitType.OilRig) &&
+        !hasCoastalTiles
+      ) {
         continue;
       }
 
@@ -512,6 +522,8 @@ export class NationStructureBehavior {
         return this.factoryValue();
       case UnitType.Port:
         return this.portValue();
+      case UnitType.OilRig:
+        return this.oilRigValue();
       case UnitType.DefensePost:
         return this.defensePostValue();
       case UnitType.SAMLauncher:
@@ -571,6 +583,38 @@ export class NationStructureBehavior {
       otherTiles.delete(tile);
       const [, closestOtherDist] = closestTile(game, otherTiles, tile);
       w += Math.min(closestOtherDist, structureSpacing);
+
+      return w;
+    };
+  }
+
+  private oilRigValue(): (tile: TileRef) => number {
+    const game = this.game;
+    const otherUnits = this.player.units(UnitType.OilRig);
+    const { structureSpacing } = this.spacingConstants();
+    const ownedOilTiles: Set<TileRef> = new Set(
+      Array.from(this.player.tiles()).filter(
+        (tile) => game.terrainType(tile) === TerrainType.Oil,
+      ),
+    );
+
+    return (tile) => {
+      let w = 0;
+
+      // Prefer spacing from other oil rigs, same as ports.
+      const otherTiles: Set<TileRef> = new Set(otherUnits.map((u) => u.tile()));
+      otherTiles.delete(tile);
+      const [, closestOtherDist] = closestTile(game, otherTiles, tile);
+      w += Math.min(closestOtherDist, structureSpacing);
+
+      // Strongly prefer owned oil deposits, with a smaller falloff bonus for
+      // nearby deposits so the anchor tile is likely to resolve to one.
+      const [, closestOilDist] = closestTile(game, ownedOilTiles, tile);
+      if (game.terrainType(tile) === TerrainType.Oil) {
+        w += structureSpacing * 3;
+      } else if (closestOilDist < Infinity) {
+        w += Math.max(0, structureSpacing - closestOilDist);
+      }
 
       return w;
     };
@@ -720,6 +764,7 @@ export class NationStructureBehavior {
     for (const unit of player.units(
       UnitType.City,
       UnitType.Port,
+      UnitType.OilRig,
       UnitType.Factory,
     )) {
       if (unitToCluster.has(unit)) {
@@ -746,6 +791,7 @@ export class NationStructureBehavior {
       for (const unit of neighbor.units(
         UnitType.City,
         UnitType.Port,
+        UnitType.OilRig,
         UnitType.Factory,
       )) {
         if (unitToCluster.has(unit)) {
@@ -958,6 +1004,7 @@ export class NationStructureBehavior {
         case UnitType.Factory:
         case UnitType.MissileSilo:
         case UnitType.Port:
+        case UnitType.OilRig:
           protectEntries.push({
             tile: unit.tile(),
             weight: weightByLevel ? unit.level() : 1,

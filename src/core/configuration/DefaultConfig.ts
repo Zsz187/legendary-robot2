@@ -338,6 +338,18 @@ export class DefaultConfig implements Config {
     return Math.floor((100 * rejectionModifier) / baseSpawnRate);
   }
 
+  oilRigIncomeInterval(): Tick {
+    // Oil rigs dispatch freight roughly every 10 real-time seconds.
+    return Math.max(
+      1,
+      Math.round(10_000 / this.serverConfig().turnIntervalMs()),
+    );
+  }
+
+  oilRigIncome(level: number): Gold {
+    return toInt(Math.max(1, level) * 10_000 * this.goldMultiplier());
+  }
+
   unitInfo(type: UnitType): UnitInfo {
     const cached = this.unitInfoCache.get(type);
     if (cached !== undefined) {
@@ -372,11 +384,13 @@ export class DefaultConfig implements Config {
         };
         break;
       case UnitType.Port:
+      case UnitType.OilRig:
         info = {
           cost: this.costWrapper(
             (numUnits: number) =>
               Math.min(1_000_000, Math.pow(2, numUnits) * 125_000),
             UnitType.Port,
+            UnitType.OilRig,
             UnitType.Factory,
           ),
           constructionDuration: this.instantBuild() ? 0 : 2 * 10,
@@ -463,6 +477,7 @@ export class DefaultConfig implements Config {
               Math.min(1_000_000, Math.pow(2, numUnits) * 125_000),
             UnitType.Factory,
             UnitType.Port,
+            UnitType.OilRig,
           ),
           constructionDuration: this.instantBuild() ? 0 : 2 * 10,
           upgradable: true,
@@ -632,6 +647,7 @@ export class DefaultConfig implements Config {
     const type = gm.terrainType(tileToConquer);
     switch (type) {
       case TerrainType.Plains:
+      case TerrainType.Oil:
         mag = 80;
         speed = 16.5;
         break;

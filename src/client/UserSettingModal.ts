@@ -12,6 +12,40 @@ import { BaseModal } from "./components/BaseModal";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { Platform } from "./Platform";
 
+const isMac = Platform.isMac;
+
+const DefaultKeybinds: Record<string, string> = {
+  toggleView: "Space",
+  coordinateGrid: "KeyM",
+  buildCity: "Digit1",
+  buildFactory: "Digit2",
+  buildPort: "Digit3",
+  buildDefensePost: "Digit4",
+  buildMissileSilo: "Digit5",
+  buildSamLauncher: "Digit6",
+  buildWarship: "Digit7",
+  buildAtomBomb: "Digit8",
+  buildHydrogenBomb: "Digit9",
+  buildMIRV: "Digit0",
+  attackRatioDown: "KeyT",
+  attackRatioUp: "KeyY",
+  boatAttack: "KeyB",
+  groundAttack: "KeyG",
+  swapDirection: "KeyU",
+  zoomOut: "KeyQ",
+  zoomIn: "KeyE",
+  centerCamera: "KeyC",
+  moveUp: "KeyW",
+  moveLeft: "KeyA",
+  moveDown: "KeyS",
+  moveRight: "KeyD",
+  modifierKey: isMac ? "MetaLeft" : "ControlLeft",
+  altKey: "AltLeft",
+  pauseGame: "KeyP",
+  gameSpeedUp: "Period",
+  gameSpeedDown: "Comma",
+};
+
 @customElement("user-setting")
 export class UserSettingModal extends BaseModal {
   private userSettings: UserSettings = new UserSettings();
@@ -462,6 +496,16 @@ export class UserSettingModal extends BaseModal {
         defaultKey="Digit3"
         .value=${this.getKeyValue("buildPort")}
         .display=${this.getKeyChar("buildPort")}
+        @change=${this.handleKeybindChange}
+      ></setting-keybind>
+
+      <setting-keybind
+        action="buildOilRig"
+        label=${translateText("user_setting.build_oil_rig")}
+        description=${translateText("user_setting.build_oil_rig_desc")}
+        .defaultKey=${DefaultKeybinds.buildOilRig}
+        .value=${this.getKeyValue("buildOilRig")}
+        .display=${this.getKeyChar("buildOilRig")}
         @change=${this.handleKeybindChange}
       ></setting-keybind>
 

@@ -25,6 +25,7 @@ function isEnumValue<T extends Record<string, string | number>>(
 export type PlayerID = string;
 export type Tick = number;
 export type Gold = bigint;
+export type BonusIcon = "oil";
 
 export const AllPlayers = "AllPlayers" as const;
 
@@ -82,6 +83,7 @@ export const ColoredTeams: Record<string, Team> = {
 
 export enum GameMapType {
   World = "World",
+  WorldOil = "World (+oil)",
   GiantWorldMap = "Giant World Map",
   Europe = "Europe",
   EuropeClassic = "Europe Classic",
@@ -161,6 +163,7 @@ export type GameMapName = keyof typeof GameMapType;
 export const mapCategories: Record<string, GameMapType[]> = {
   continental: [
     GameMapType.World,
+    GameMapType.WorldOil,
     GameMapType.GiantWorldMap,
     GameMapType.NorthAmerica,
     GameMapType.SouthAmerica,
@@ -307,6 +310,7 @@ export enum UnitType {
   Shell = "Shell",
   SAMMissile = "SAMMissile",
   Port = "Port",
+  OilRig = "Oil Rig",
   AtomBomb = "Atom Bomb",
   HydrogenBomb = "Hydrogen Bomb",
   TradeShip = "Trade Ship",
@@ -325,6 +329,8 @@ export enum TrainType {
   TailEngine = "TailEngine",
   Carriage = "Carriage",
 }
+
+export type TrainMission = "trade" | "freight";
 
 export const Nukes = unitTypeGroup([
   UnitType.AtomBomb,
@@ -346,6 +352,7 @@ export const Structures = unitTypeGroup([
   UnitType.SAMLauncher,
   UnitType.MissileSilo,
   UnitType.Port,
+  UnitType.OilRig,
   UnitType.Factory,
 ] as const);
 
@@ -384,6 +391,8 @@ export interface UnitParamsMap {
   [UnitType.SAMMissile]: Record<string, never>;
 
   [UnitType.Port]: Record<string, never>;
+
+  [UnitType.OilRig]: Record<string, never>;
 
   [UnitType.AtomBomb]: {
     targetTile?: number;
@@ -474,6 +483,7 @@ export enum TerrainType {
   Mountain,
   Lake,
   Ocean,
+  Oil,
 }
 
 export enum PlayerType {
@@ -698,7 +708,7 @@ export interface Player {
 
   // Resources & Troops
   gold(): Gold;
-  addGold(toAdd: Gold, tile?: TileRef): void;
+  addGold(toAdd: Gold, tile?: TileRef, icon?: BonusIcon): void;
   removeGold(toRemove: Gold): Gold;
   troops(): number;
   setTroops(troops: number): void;

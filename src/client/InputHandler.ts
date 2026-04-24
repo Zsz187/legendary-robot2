@@ -924,6 +924,7 @@ export class InputHandler {
       { key: "buildCity", type: UnitType.City },
       { key: "buildFactory", type: UnitType.Factory },
       { key: "buildPort", type: UnitType.Port },
+      { key: "buildOilRig", type: UnitType.OilRig },
       { key: "buildDefensePost", type: UnitType.DefensePost },
       { key: "buildMissileSilo", type: UnitType.MissileSilo },
       { key: "buildSamLauncher", type: UnitType.SAMLauncher },
