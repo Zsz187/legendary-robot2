@@ -18,7 +18,7 @@ import {
 } from "../core/game/UserSettings";
 import "./AccountModal";
 import { getUserMe } from "./Api";
-import { userAuth } from "./Auth";
+import { confirmEmailLink, userAuth } from "./Auth";
 import { joinLobby, type JoinLobbyResult } from "./ClientGameRunner";
 import { getPlayerCosmeticsRefs } from "./Cosmetics";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
@@ -309,12 +309,13 @@ class Client {
     });
 
     document.addEventListener("join-lobby", this.handleJoinLobby.bind(this));
-    document.addEventListener("leave-lobby", this.handleLeaveLobby.bind(this));
+    document.addEventListener("leave-lobby", (event: Event) => {
+      void this.handleLeaveLobby(event as CustomEvent);
+    });
     document.addEventListener("kick-player", this.handleKickPlayer.bind(this));
-    document.addEventListener(
-      "update-game-config",
-      this.handleUpdateGameConfig.bind(this),
-    );
+    document.addEventListener("update-game-config", (event: Event) => {
+      this.handleUpdateGameConfig(event as CustomEvent);
+    });
     document.addEventListener(
       "open-matchmaking",
       this.handleOpenMatchmaking.bind(this),
@@ -492,8 +493,8 @@ class Client {
 
     globalThis.addEventListener(
       `${USER_SETTINGS_CHANGED_EVENT}:${DARK_MODE_KEY}`,
-      (e: CustomEvent<string>) => {
-        const isDark = e.detail === "true";
+      (event: Event) => {
+        const isDark = (event as CustomEvent<string>).detail === "true";
         applyDarkMode(isDark);
       },
     );
@@ -684,6 +685,21 @@ class Client {
 
       strip();
       this.tokenLoginModal.openWithToken(token);
+      return;
+    }
+
+    if (decodedHash.startsWith("#link-email")) {
+      const token = params.get("link-email-token");
+
+      if (!token) {
+        alertAndStrip(
+          translateText("account_modal.email_link_confirmation_failed"),
+        );
+        return;
+      }
+
+      strip();
+      void this.handleEmailLinkConfirmation(token);
       return;
     }
 
@@ -881,6 +897,28 @@ class Client {
 
     if (currentUrl !== targetUrl) {
       history.replaceState(null, "", targetUrl);
+    }
+  }
+
+  private async handleEmailLinkConfirmation(token: string): Promise<void> {
+    try {
+      const result = await confirmEmailLink(token);
+      if (result?.email) {
+        alert(
+          translateText("account_modal.email_linked_success", {
+            email: result.email,
+          }),
+        );
+        // Refresh user session to reflect the linked email
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      } else {
+        alert(translateText("account_modal.email_link_confirmation_failed"));
+      }
+    } catch (error) {
+      console.error("Email link confirmation error:", error);
+      alert(translateText("account_modal.email_link_confirmation_failed"));
     }
   }
 

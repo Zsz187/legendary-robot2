@@ -232,6 +232,8 @@
     "or": "OR",
     "email_placeholder": "Enter your email address",
     "get_magic_link": "Get Magic Link",
+    "add_email_backup": "Add Email Backup",
+    "send_backup_link": "Send Backup Link",
     "linked_account": "Logged in as {account_name}",
     "fetching_account": "Fetching account information...",
     "recovery_email_sent": "Recovery email sent to {email}",
@@ -239,7 +241,9 @@
     "clear_session": "Clear Session",
     "failed_to_send_recovery_email": "Failed to send recovery email",
     "enter_email_address": "Please enter an email address",
-    "personal_player_id": "Personal Player ID:"
+    "personal_player_id": "Personal Player ID:",
+    "email_linked_success": "Email {email} has been linked to your account!",
+    "email_link_confirmation_failed": "Failed to link email address. Please try again later or contact support."
   },
   "leaderboard_modal": {
     "title": "Leaderboard",
