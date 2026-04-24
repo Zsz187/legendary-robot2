@@ -674,6 +674,8 @@ export class GameView implements GameMap {
 
   private _map: GameMap;
 
+  public isSkinTest: boolean = false;
+
   constructor(
     public worker: WorkerClient,
     private _config: Config,
@@ -683,7 +685,9 @@ export class GameView implements GameMap {
     private _myClanTag: string | null,
     private _gameID: GameID,
     humans: Player[],
+    isSkinTest?: boolean,
   ) {
+    this.isSkinTest = isSkinTest ?? false;
     this._map = this._mapData.gameMap;
     this.lastUpdate = null;
     this.unitGrid = new UnitGrid(this._map);

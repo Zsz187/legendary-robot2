@@ -13,6 +13,7 @@ import {
 import { createPartialGameRecord, findClosestBy, replacer } from "../core/Util";
 import { ServerConfig } from "../core/configuration/Config";
 import { getGameLogicConfig } from "../core/configuration/ConfigLoader";
+import { TestSkinExecution } from "../core/execution/TestSkinExecution";
 import { BuildableUnit, Structures, UnitType } from "../core/game/Game";
 import { TileRef } from "../core/game/GameMap";
 import { GameMapLoader } from "../core/game/GameMapLoader";
@@ -37,6 +38,7 @@ import {
   InputHandler,
   MouseMoveEvent,
   MouseUpEvent,
+  ReplaySpeedChangeEvent,
   TickMetricsEvent,
 } from "./InputHandler";
 import { endGame, startGame, startTime } from "./LocalPersistantStats";
@@ -54,7 +56,9 @@ import {
 import { createCanvas } from "./Utils";
 import { createRenderer, GameRenderer } from "./graphics/GameRenderer";
 import { GoToPlayerEvent } from "./graphics/layers/Leaderboard";
+import { ShowSkinTestModalEvent } from "./graphics/layers/SkinTestWinModal";
 import { SoundManager } from "./sound/SoundManager";
+import { ReplaySpeedMultiplier } from "./utilities/ReplaySpeedMultiplier";
 
 export interface LobbyConfig {
   serverConfig: ServerConfig;
@@ -68,6 +72,7 @@ export interface LobbyConfig {
   gameStartInfo?: GameStartInfo;
   // GameRecord exists when replaying an archived game.
   gameRecord?: GameRecord;
+  isSkinTest?: boolean;
 }
 
 export interface JoinLobbyResult {
@@ -259,6 +264,7 @@ async function createClientGame(
     lobbyConfig.playerClanTag,
     lobbyConfig.gameStartInfo.gameID,
     lobbyConfig.gameStartInfo.players,
+    lobbyConfig.isSkinTest,
   );
 
   const canvas = createCanvas();
@@ -302,6 +308,7 @@ export class ClientGameRunner {
   private lastMessageTime: number = 0;
   private connectionCheckInterval: NodeJS.Timeout | null = null;
   private goToPlayerTimeout: NodeJS.Timeout | null = null;
+  private testSkinExecution: TestSkinExecution | null = null;
 
   private lastTickReceiveTime: number = 0;
   private currentTickDelay: number | undefined = undefined;
@@ -320,6 +327,15 @@ export class ClientGameRunner {
     this.lastMessageTime = Date.now();
   }
 
+  private stopSkinTest() {
+    if (this.testSkinExecution !== null) {
+      try {
+        this.testSkinExecution.stop();
+      } finally {
+        this.testSkinExecution = null;
+      }
+    }
+  }
   /**
    * Determines whether window closing should be prevented.
    *
@@ -380,6 +396,35 @@ export class ClientGameRunner {
       );
     }, 20000);
 
+    if (this.lobby.isSkinTest) {
+      // Set game speed to maximum
+      this.eventBus.emit(
+        new ReplaySpeedChangeEvent(ReplaySpeedMultiplier.fastest),
+      );
+
+      // Clean up any prior skin test resources, then set a new timeout and start a fresh execution
+      this.stopSkinTest();
+
+      // Start a fresh TestSkinExecution which manages its own modal timeout
+      this.testSkinExecution = new TestSkinExecution(
+        this.gameView,
+        this.clientID!,
+        () => this.isActive,
+        () => {
+          // Called when execution requests the modal be shown — stop the game and
+          // clean up resources first.
+          this.stop();
+        },
+        (targetID, troops) =>
+          this.eventBus.emit(new SendAttackIntentEvent(targetID, troops)),
+        (patternName, colorPalette) =>
+          this.eventBus.emit(
+            new ShowSkinTestModalEvent(patternName, colorPalette),
+          ),
+      );
+      this.testSkinExecution.start();
+    }
+
     this.eventBus.on(MouseUpEvent, this.inputEvent.bind(this));
     this.eventBus.on(MouseMoveEvent, this.onMouseMove.bind(this));
     this.eventBus.on(AutoUpgradeEvent, this.autoUpgradeEvent.bind(this));
@@ -433,7 +478,12 @@ export class ClientGameRunner {
       this.currentTickDelay = undefined;
 
       if (gu.updates[GameUpdateType.Win].length > 0) {
-        this.saveGame(gu.updates[GameUpdateType.Win][0]);
+        if (this.lobby.isSkinTest) {
+          // For skin tests, show the modal immediately on win instead of waiting
+          this.testSkinExecution?.showModal();
+        } else {
+          this.saveGame(gu.updates[GameUpdateType.Win][0]);
+        }
       }
     });
 
@@ -558,6 +608,8 @@ export class ClientGameRunner {
     if (!this.isActive) return;
 
     this.isActive = false;
+    // Clean up skin test resources
+    this.stopSkinTest();
     this.worker.cleanup();
     this.transport.leaveGame();
     if (this.connectionCheckInterval) {
