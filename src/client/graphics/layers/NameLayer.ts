@@ -342,14 +342,28 @@ export class NameLayer implements Layer {
     }
     render.lastRenderCalc = now + this.rand.nextInt(0, 100);
 
-    // Update text sizes, content and color
+    // Update text sizes, content, color and opacity
     render.fontSize = Math.max(4, Math.floor(baseSize * 0.4));
+
+    const nameOpacityPercent = this.userSettings.playerNameOpacity();
+    const nameOpacity = nameOpacityPercent / 100;
+    const hideFlag = nameOpacityPercent === 0;
+
     render.nameDiv.style.fontSize = `${render.fontSize}px`;
     render.nameDiv.style.lineHeight = `${render.fontSize}px`;
     render.flagImg.style.height = `${render.fontSize}px`;
+    render.flagImg.style.display = hideFlag
+      ? "none"
+      : render.player.cosmetics.flag
+        ? "block"
+        : "none";
+
     render.troopsDiv.style.fontSize = `${render.fontSize}px`;
 
     render.nameSpan.textContent = render.player.displayName();
+    render.nameSpan.style.opacity = `${nameOpacity}`;
+    render.troopsDiv.style.opacity = `${nameOpacity}`;
+
     render.troopsDiv.textContent = renderTroops(render.player.troops());
 
     const fontColor = this.theme.textColor(render.player);
@@ -358,6 +372,7 @@ export class NameLayer implements Layer {
       render.nameDiv.style.color = fontColor;
       render.troopsDiv.style.color = fontColor;
     }
+    render.troopsDiv.textContent = renderTroops(render.player.troops());
 
     // Handle icons
     const iconSize = Math.min(render.fontSize * 1.5, 48);
