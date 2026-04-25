@@ -152,6 +152,7 @@ export enum GameMapType {
   Conakry = "Conakry",
   Caucasus = "Caucasus",
   BeringSea = "Bering Sea",
+  Caribbean = "Caribbean",
   Antarctica = "Antarctica",
   ArchipelagoSea = "ArchipelagoSea",
 }
@@ -212,6 +213,7 @@ export const mapCategories: Record<string, GameMapType[]> = {
     GameMapType.Conakry,
     GameMapType.Caucasus,
     GameMapType.BeringSea,
+    GameMapType.Caribbean,
     GameMapType.ArchipelagoSea,
   ],
   fantasy: [

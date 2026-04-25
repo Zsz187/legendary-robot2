@@ -91,6 +91,7 @@ const frequency: Partial<Record<GameMapName, number>> = {
   Conakry: 3,
   Caucasus: 5,
   BeringSea: 5,
+  Caribbean: 3,
   Antarctica: 1,
   ArchipelagoSea: 3,
 };

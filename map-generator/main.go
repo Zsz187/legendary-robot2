@@ -92,6 +92,7 @@ var maps = []struct {
     {Name: "conakry"},
     {Name: "caucasus"},
     {Name: "beringsea"},
+    {Name: "caribbean"},
     {Name: "antarctica"},
     {Name: "archipelagosea"},
 	{Name: "big_plains", IsTest: true},
